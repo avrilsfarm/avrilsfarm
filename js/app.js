@@ -3447,7 +3447,7 @@ async function openBatchForm(id) {
       <label>색상 결과<input id="b-color" value="${(item&&item.색상결과)||''}"></label>
     </div>
 
-    <label>상태<select id="b9">${['제조중','숙성중','판매중','완료','부적합'].map(s=>`<option ${item&&item.상태===s?'selected':''}>${s}</option>`).join('')}</select></label>
+    <label>상태<select id="b9">${['제조중','건조중','판매중','완료','부적합'].map(s=>`<option ${item&&item.상태===s?'selected':''}>${s}</option>`).join('')}</select></label>
 
     <label>이상여부<select id="b13"><option ${item&&item.이상==='이상없음'?'selected':''}>이상없음</option><option ${item&&item.이상==='이상있음'?'selected':''}>이상있음</option></select></label>
     <label>비고<input id="b14" value="${(item&&item.비고)||''}"></label>
@@ -3749,7 +3749,7 @@ function v(id) { const el=document.getElementById(id); return el?el.value:''; }
 function drow(l,val) { return `<div class="drow"><span class="drow-l">${l}</span><span class="drow-r">${val||'-'}</span></div>`; }
 function badgeClass(val) {
   const g=['적합','판매중','완료','이상없음','수취'];
-  const a=['미기입','미수취','숙성중','제조중'];
+  const a=['미기입','미수취','건조중','제조중'];
   const r=['부적합','이상있음','문제임박'];
   if(g.includes(val)) return 'badge-green';
   if(a.includes(val)) return 'badge-orange';
