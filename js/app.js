@@ -1876,44 +1876,36 @@ async function createDocx(batch, prod, recipe) {
   const wr = (...cells) => `<w:tr>${cells.join('')}</w:tr>`;
   const wtbl = rows => `<w:tbl><w:tblPr><w:tblW w:w="9355" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="888888"/><w:left w:val="single" w:sz="4" w:color="888888"/><w:bottom w:val="single" w:sz="4" w:color="888888"/><w:right w:val="single" w:sz="4" w:color="888888"/><w:insideH w:val="single" w:sz="4" w:color="888888"/><w:insideV w:val="single" w:sz="4" w:color="888888"/></w:tblBorders><w:tblCellMar><w:top w:w="80" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr>${rows.join('')}</w:tbl>`;
 
-  // 데스크탑 통합양식(AF-MI)과 같은 구조 — miModel()은 pdf.js에 있음
+  // 제조지시서 표준양식 Rev01 (센트플레형)과 같은 구조 — miModel()은 pdf.js에 있음
   const M = miModel(batch, prod);
   const W = 9355; // 본문 폭 (dxa)
-  const kvT = rows => wtbl(rows.map(r=>wr(...r.map((c,i)=>i%2===0?wc(c,{bold:true,header:true,w:1500}):wc(c,{w:Math.round(W/2-1500)}))))) ;
+  const kvT = rows => wtbl(rows.map(r=>wr(...r.map((c,i)=>i%2===0?wc(c,{bold:true,header:true,w:1400}):wc(c,{w:Math.round(W/2-1400)}))))) ;
   const gridT = (head, rows, ws, cs=[]) => wtbl([
     wr(...head.map((h,i)=>wc(h,{bold:true,header:true,w:ws[i],center:true}))),
     ...rows.map(r=>wr(...r.map((x,i)=>wc(x,{w:ws[i],center:cs.includes(i)}))))
   ]);
-  const chkT = rows => wtbl(rows.map(r=>wr(...r.flatMap(x=>[wc('☐',{w:400,center:true}),wc(x,{w:Math.round(W/2-400)})]))));
   const note = t => wp(t,{sz:7.5,color:'595959',spb:20,spa:40});
 
   const body = [
-    wp(CO.name, {bold:true, sz:14, spb:0, spa:20}),
-    wp(`제조지시서 · 제조기록서  |  시제품·본생산 공통  |  배치 1회 = 1부`, {sz:9, spa:80}),
+    wp(CO.name+'  제조지시서', {bold:true, sz:14, spb:0, spa:20}),
+    wp(M.sub, {sz:10, spa:80}),
     wtbl([
-      wr(wc('문서번호',{bold:true,header:true,w:1500}),wc(M.docNo,{w:3178}),wc('개정',{bold:true,header:true,w:1500}),wc(M.rev,{w:3177})),
-      wr(wc('구분',{bold:true,header:true,w:1500}),wc(M.kindLine,{w:3178}),wc('제법',{bold:true,header:true,w:1500}),wc(M.methodLine,{w:3177})),
+      wr(wc('문서번호',{bold:true,header:true,w:1400}),wc(M.docNo,{w:3278}),wc('개정번호',{bold:true,header:true,w:1400}),wc(M.rev,{w:3277})),
+      wr(wc('제정일자',{bold:true,header:true,w:1400}),wc(batch.date||'',{w:3278}),wc('관리구분',{bold:true,header:true,w:1400}),wc(M.ctrl,{w:3277})),
     ]),
-    wsec('1. 배치 정보'), kvT(M.info), note(M.infoNote),
-    wsec('2. 원료명·분량·시험번호·실사용량'),
-    gridT(M.recipeHead, M.recipe.concat([['합 계','','',M.recipeTotal,'100','','','']]), [450,2100,1900,950,800,1355,1100,700], [0,3,4,6,7]),
-    wp(''),
-    wtbl(M.summary.map(r=>wr(...r.map((c,i)=>i%2===0?wc(c,{bold:true,header:true,w:1559}):wc(c,{w:1559}))))),
-    M.allergy?note(`※ 향료 유래 알레르기 유발성분: ${M.allergy}`):'',
+    wsec('승인'), gridT(['구 분','작성 / 승인','제정일자','개정번호'], M.approval, [3000,2355,2000,2000], [0,1,2,3]),
+    wsec('가. 기본 정보'), kvT(M.info),
+    wsec('마. 원료명·분량·실사용량'),
+    gridT(M.recipeHead, M.recipe.concat([['합 계','','',M.recipeTotal,'100','','']]), [450,2300,2500,1100,900,1405,700], [0,3,4,5,6]),
     note(M.recipeNote),
-    wsec('3. 사용 설비'), gridT(['설비명','관리번호 / 점검 상태'], M.equip, [3000,6355]), note(M.equipNote),
-    wsec('4. 작업 전 점검'), chkT(M.checks),
-    wsec('5. 공정 기록'), gridT(M.stepHead, M.steps, [450,3200,2905,1100,900,800], [0,5]), note(M.stepNote),
-    wsec('6. 결과 · 수율'), kvT(M.result),
-    wtbl([wr(wc('불량 유형',{bold:true,header:true,w:1500}),wc(M.defectLine,{w:7855}))]),
-    wsec('7. 이상 · 공정 이탈 기록'),
-    wtbl([wr(wc('이상 여부',{bold:true,header:true,w:1500}),wc(M.faultLine,{w:7855}))]),
-    gridT(M.faultHead, M.faults, [1400,2400,1900,1900,1755]),
-    wsec('8. 시제품 평가 (시제품만)'), gridT(M.trialHead, M.trial, [1800,1300,1300,1300,3655]), wp(''),
-    wtbl(M.judge.map(r=>wr(wc(r[0],{bold:true,header:true,w:1800}),wc(r[1],{w:7555})))),
-    wsec('9. 본생산 연계 (본생산만)'), chkT(M.links),
-    wsec('10. 서명'),
-    wtbl([wr(wc('작성자',{bold:true,header:true,w:1500}),wc('(서명)    /    /',{w:3178}),wc('확인자',{bold:true,header:true,w:1500}),wc('(서명)    /    /',{w:3177}))]),
+    wsec('바. 제조설비명'), wp(M.equip,{sz:8.5}),
+    wsec('사. 공정별 작업내용'), gridT(M.stepHead, M.steps, [600,1300,4555,2200,700], [0,3,4]),
+    wsec('아. 수율 및 연계 기록'), gridT(M.yieldHead, M.yieldRows, [1700,1300,1400,1400,2055,1500], [1,2,3,4,5]), note(M.yieldNote),
+    wsec('이상 발생 기록'),
+    wtbl([
+      wr(wc('이상 여부',{bold:true,header:true,w:1400}),wc(`${M.fault}    작성자: ${CO.owner} (인)   확인자: ${CO.owner} (인)`,{w:7955})),
+      wr(wc('이상 내용 및 조치',{bold:true,header:true,w:1400}),wc(M.faultText||' ',{w:7955})),
+    ]),
     wp(''),
     wp(`${CO.name} · ${CO.addr} · TEL ${CO.tel} · 화장품제조업 등록번호 ${CO.mfg} · 책임판매업 등록번호 ${CO.sale}`, {sz:7}),
   ].filter(Boolean).join('\n');

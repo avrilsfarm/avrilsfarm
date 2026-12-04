@@ -426,8 +426,9 @@ function buildQCM(batches, products){
 }
 
 /* ─────────────────────────────────────
-   제조지시서·제조기록서 통합양식 (AF-MI) — 시제품·본생산 공통
-   데스크탑 양식(03_제조·인증/09_양식·기타/…AF-MI…docx)과 같은 구조
+   제조지시서 표준양식 Rev01 (센트플레형, 2026-12-03) — 시제품·본생산 공통
+   데스크탑 양식(03_제조·인증/09_양식·기타/에이브릴팜_제조지시서_표준양식_Rev01.docx)과 같은 구조
+   승인 → 가. 기본 정보 → 마. 원료 → 바. 설비 → 사. 공정 → 아. 수율·연계 → 이상 발생
    PDF(buildMI)와 워드(createDocx)가 모두 miModel()을 쓴다
 ───────────────────────────────────── */
 function miModel(batch, prod){
@@ -437,77 +438,65 @@ function miModel(batch, prod){
   const isTrial = /^APB-T/i.test(mfgNo) || batch.구분==='시제품';
   const isMain = !!mfgNo && !isTrial;
   const method = prod.제조방법||batch.제조방법||'';
-  const ck = (on)=> on?'■':'☐';
+  const isMP = /MP/i.test(method);
   const input = batch.투입량 ? Number(batch.투입량) : 0;
   const theory = prod.이론수량 || batch.이론수량 || '';
   const yieldPct = (batch.실제수량 && theory) ? Math.round(batch.실제수량/theory*100) : '';
-  const steps = (batch.공정?.length ? batch.공정 : (prod.공정||[])).map(s=>[String(s.단계||''), [s.공정명,s.작업내용].filter(Boolean).join(' — '), s.관리기준||'']);
-  const isMP = /MP/i.test(method);
+  const steps = (batch.공정?.length ? batch.공정 : (prod.공정||[])).map((s,i)=>[String(s.단계||i+1), s.공정명||'', s.작업내용||'', s.관리기준||'']);
   const defCP = [
-    ['1','가성소다액 제조 (물에 가성소다 투입)','완전 용해 / 레시피 기준 ____℃'],
-    ['2','오일 용해·혼합','레시피 기준 ____℃'],
-    ['3','가성소다액 + 오일 혼합','레시피 기준 ____℃ (팜 배합 시 융점 아래 금지)'],
-    ['4','블렌더 교반','레시피 기준 ____초 후 주걱 교반'],
-    ['5','트레이스 판정 ① (색소 투입 직전)','라이트 / 미디엄 / 헤비'],
-    ['6','색상별 비커 분할 → 비커에서 색소 분산','벌크에서 색소 혼합 금지'],
-    ['7','후첨 오일·향 투입','배합표 지시량'],
-    ['8','트레이스 판정 ② (몰드 투입 직전)','라이트 / 미디엄 / 헤비'],
-    ['9','분주 (붓기 직전 블렌더 3~5초)','컬러 구간 8분 이내, 마지막 몰드까지 부어서 퍼질 것'],
-    ['10','잔량 처리','긁은 잔량은 소형 몰드로 분리 (출고 제외)'],
-    ['11','보온','24시간'],
-    ['12','탈형·절단','일자 기록'],
-    ['13','건조','최소 2주 / 완료 예정일'],
+    ['1','칭량','기준량 계량 · 팜오일은 통째 용해 후 계량 · 빈 용기 무게 기록','±1%'],
+    ['2','소다수','정제수에 소듐하이드록사이드 천천히 용해 → 냉각','레시피 기준 ____℃'],
+    ['3','오일 용해','오일 계량 → 가온 (팜 배합 시 융점 아래로 내리지 않기)','레시피 기준 ____℃'],
+    ['4','혼합','오일류 + 소다수 합류 · 스틱블렌더 교반','트레이스'],
+    ['5','첨가물','트레이스 후 추출물 투입','균일 분산'],
+    ['6','향료','향료 투입 · 과교반 주의','트레이스 판정'],
+    ['7','색소','색상별 비커 분할 → 비커에서 색소 분산 (벌크에서 혼합 금지)','균일한 색'],
+    ['8','몰드 투입','몰드에 분할 · 투입 무게와 긁은 잔량 기록 (잔량은 소형 몰드, 출고 제외)','몰드 라벨'],
+    ['9','보온·탈형','보온 → 탈형','____℃ · ____시간'],
+    ['10','커팅','커팅 · 개당 중량 기록','±5%'],
+    ['11','건조·검사','통풍 건조 → 자가검사 (유리알칼리·중량·외관·색)','최소 2주'],
   ];
   const defMP = [
-    ['1','베이스 계량·용해','레시피 기준 ____℃'],
-    ['2','첨가물·색소·향 투입','배합표 지시량 / 레시피 기준 ____℃'],
-    ['3','몰드 투입','기포 제거'],
-    ['4','냉각·탈형','일자 기록'],
-    ['5','포장','밀봉 (수분 맺힘 방지)'],
+    ['1','칭량','베이스 계량·용해','레시피 기준 ____℃'],
+    ['2','첨가','첨가물·색소·향 투입','배합표 지시량'],
+    ['3','몰드 투입','몰드 투입 · 기포 제거','기포 없음'],
+    ['4','냉각·탈형','냉각 → 탈형','일자 기록'],
+    ['5','포장','밀봉 (수분 맺힘 방지)','밀봉 확인'],
   ];
+  const fault = batch.이상==='이상있음' ? '□ 이상 없음   ■ 이상 있음' : (batch.이상==='이상없음' ? '■ 이상 없음   □ 이상 있음' : '□ 이상 없음   □ 이상 있음');
   return {
     isTrial, isMain,
-    docNo: batch.문서번호||'AF-MI-____',
+    docNo: batch.문서번호||(isTrial?'시제품 — 미부여':'AF-MI-____'),
     rev: batch.개정번호||'Rev.00',
-    kindLine: `${ck(isTrial)} 시제품 (TEST)     ${ck(isMain)} 본생산`,
-    methodLine: `${ck(/CP/i.test(method))} CP   ${ck(isMP)} MP   ${ck(/HP/i.test(method))} HP`,
+    ctrl: isTrial ? '□ 관리본  ■ 비관리본 (시제품)' : '■ 관리본 (본생산)  □ 비관리본',
+    sub: `${batch.제품명||prod.제품명||''} (${isTrial?'시제품':'본생산'}${method?' · '+method:''})`,
+    approval: [['총괄책임자(제조관리담당자)', CO.owner+' (인)', batch.date||'', batch.개정번호||'Rev.00']],
     info: [
-      ['제 품 명', batch.제품명||prod.제품명||'', '제조번호', mfgNo],
-      ['바코드', prod.바코드||batch.바코드||'', '제조지시자', CO.owner+' (인)'],
-      ['제품표준서 번호', isTrial?'해당 없음 (시제품)':(prod.문서번호||'AF-PS-____'), '배합표 버전', prod.개정번호||'Rev.__'],
-      ['제조연월일', batch.date||'     .    .', '작업 시간', '  :   ~   :  '],
-      ['제조단위', input?`${input.toLocaleString()}g${theory?` (목표 ${theory}개)`:''}`:'          g (목표     개)', '몰드 규격 × 수', '          g ×     개'],
-      ['배치 설계량', '몰드 정량 합계 × (1 + 여유분 __%) =          g', '이론수량', theory?`${theory}개 (1kg 몰드당 9개)`:'몰드 kg × 9개 =       개'],
-      ['작업장 온도/습도', '        ℃  /       %', '사용기한', prod.유통기한||'제조일로부터 2년'],
+      ['제 품 명', batch.제품명||prod.제품명||'', '제조번호', mfgNo||(isTrial?'시제품 — 채번 안 함':'')],
+      ['바코드 번호', prod.바코드||batch.바코드||'미부여', '제조연월일', batch.date||'____ . ____ . ____'],
+      ['제조단위', input?`${input.toLocaleString()}g`:'          g (오일    g · W:L    · SF    %)', '사용기한', prod.유통기한||'제조일로부터 2년'],
+      ['이론수량', theory?`${theory}개 (1kg당 9개)`:'      개 (1kg당 9개)', '제조지시자', CO.owner+' (인)'],
     ],
-    infoNote: '※ 제조번호: 본생산 APB+색상코드+월(2)+번호(3) 예 APBO10001 / 시제품 APB-T+색상코드+월(2)+순번(3) 예 APB-TP11001  ※ 수율 기준 1kg당 9개  ※ 여유분 증량 시 전 원료에 같은 계수 (가성소다 누락 금지)',
-    recipeHead: ['No','원 료 명','INCI 명칭','이론량(g)','비율(%)','로트·시험번호','실사용량(g)','확인'],
+    recipeHead: ['No','원 료 명','INCI 명칭','이론량(g)','비율(%)','실사용량(g)','확인'],
     recipe: recipe.length
-      ? recipe.map((r,i)=>[String(i+1), r.원료명||'', r.INCI||'', String(r.이론량??''), String(r.비율??''), r.로트||'', r.실사용량!=null?String(r.실사용량):'', '☐'])
-      : Array.from({length:12},(_,i)=>[String(i+1),'','','','','','','☐']),
-    recipeTotal: input?`${input.toLocaleString()}g`:'',
-    allergy: prod.알레르기||batch.알레르기||'',
-    summary: [['총 오일','          g','W : L','     :  1','가성소다 농도','        %'],['Super Fat','        %','후첨 오일 비율','        %','계산 근거','SoapCalc']],
-    recipeNote: '※ 원료명은 원료목록보고 등록명  ※ 칭량 허용오차 ±1% 이내  ※ CP Super Fat −1%는 가성소다 순도 99% 보정값  ※ MP는 베이스명·로트를 원료 칸에 기입',
-    equip: [['전자저울',''],['스틱블렌더',''],['실리콘몰드',''],['스테인리스 용기',''],['온도계',''],['보호구 (장갑·고글·마스크)','']],
-    equipNote: '※ 설비 점검 기록은 R-MMS-02 (분기 점검)',
-    checks: [['작업장·기구 위생 처리 (AF-HMS-001)','저울 영점 확인'],['보호구 착용 (장갑·보안경·마스크)','원료 외관·사용기한 확인'],['팜오일 녹여 균질화 후 계량 (소분분 포함)','잔량용 소형 몰드(150~200g) 비치'],['빈 벌크 용기 무게 측정:          g','몰드 수평·라벨(제조번호) 부착']],
-    stepHead: ['No','작업','기준','실측','시각','확인'],
-    steps: (steps.length ? steps : (isMP?defMP:defCP)).map(s=>[s[0],s[1],s[2],'','','☐']).concat([['','','','','',''],['','','','','','']]),
-    stepNote: '※ 공정 기준값(온도·시간)은 레시피마다 다름 — 해당 배합표 값 기입  ※ 트레이스: 라이트 = 자국 1~2초 소멸 / 미디엄 = 3~5초 유지 / 헤비 = 자국 유지  ※ 마지막 몰드를 떠 넣었으면 7항에 공정 이탈로 기록',
-    result: [
-      ['이론수량', theory?`${theory}개`:'          개', '생산 수량', batch.실제수량?`${batch.실제수량}개`:'          개'],
-      ['수율', yieldPct!==''?`${yieldPct}%`:'생산 ÷ 이론 × 100 =       %', '출고 가능 수량', '          개'],
-      ['불량 수량', '          개', '잔량 몰드(출고 제외)', '          개 /        g'],
+      ? recipe.map((r,i)=>[String(i+1), r.원료명||'', r.INCI||'', String(r.이론량??''), String(r.비율??''), r.실사용량!=null?String(r.실사용량):'', '□'])
+      : Array.from({length:10},(_,i)=>[String(i+1),'','','','','','□']),
+    recipeTotal: input?`${input.toLocaleString()}`:'',
+    recipeNote: '※ 원료명은 원료목록보고 등록명 · 색소는 분산액 무게 (색소분산농도기준) · 분산유는 원료표 미반영'+((prod.알레르기||batch.알레르기)?' · 알레르기 유발성분: '+(prod.알레르기||batch.알레르기):''),
+    equip: isMP ? '전자저울(0.01g) | 베이스 용해기 | 실리콘 몰드 | 스테인리스 용기 | 온도계 | 보호구'
+                : '전자저울(0.01g) | 스틱블렌더 | 실리콘 몰드 | 스테인리스 용기 | 온도계 | 보온기 | 커터 | 내화학성 장갑·고글·마스크',
+    stepHead: ['단계','공정명','작업 내용','관리기준','확인'],
+    steps: (steps.length ? steps : (isMP?defMP:defCP)).map(s=>[s[0],s[1],s[2],s[3],'□']),
+    yieldHead: ['항목','투입량','이론 생산량','긁은 잔량','실제 생산량','수율'],
+    yieldRows: [
+      ['칭량 (제조)', input?`${input.toLocaleString()}g`:'____g', theory?`${theory}ea`:'____ea', '____g', batch.실제수량?`${batch.실제수량}ea`:'____ea (검체 1ea)', yieldPct!==''?`${yieldPct}%`:'____%'],
+      ['커팅 (개당 중량)', '—', '', '', '____ ~ ____g', '□ 적합 □ 부적합'],
     ],
-    defectLine: '☐ 미혼합 자국  ☐ 글리세린강  ☐ 부분젤  ☐ 팜꽃  ☐ 기타(          )',
-    faultLine: batch.이상==='이상있음' ? '☐ 이상 없음     ■ 이상 있음' : (batch.이상==='이상없음' ? '■ 이상 없음     ☐ 이상 있음' : '☐ 이상 없음     ☐ 이상 있음'),
-    faultHead: ['발생 단계','내용','원인 (추정)','조치','다음 배치 반영'],
-    faults: [['', batch.이상==='이상있음'?(batch.비고||''):'', '', '', ''],['','','','',''],['','','','','']],
-    trialHead: ['항목','탈형 시','2주','4주','메모'],
-    trial: ['외관·색','향','경도·무름','거품·사용감','pH','땀(발한)·변색'].map(x=>[x,'','','','']),
-    judge: [['판정','☐ 본생산 승격     ☐ 수정 후 재시험 (Rev.__ 로)     ☐ 폐기'],['승격 시 후속','☐ 배합표 버전 확정   ☐ 제품표준서 작성·개정 (AF-PS-____)   ☐ KCL 시험 의뢰 검토']],
-    links: [['제조번호 공방비서 등록','신규 원료 입고 시 R-MMS-01 기록'],['완제품 출하검사 R-QCM-01','보관 검체 R-QCM-02 (수량·위치·기한)'],['라벨 데이터 전달 (전성분·제조번호·사용기한)','재고 반영 (페이히어)']],
+    yieldNote: isTrial
+      ? '※ 수율 = 실제 완성량 ÷ 투입량 × 100 · 긁은 액·용기 잔량은 정품 몰드 투입 금지 · 시제품 평가(외관·향·경도·거품·pH)는 이상 발생 기록란에 함께 기록'
+      : '※ 수율 = 실제 완성량 ÷ 투입량 × 100 · 긁은 액·용기 잔량은 정품 몰드 투입 금지 · 연계: □ R-MMS-01(원료입고) □ R-QCM-01(출하검사) □ R-QCM-02(보관검체) □ 라벨 표시기재 □ 페이히어 재고',
+    fault,
+    faultText: batch.이상==='이상있음'?(batch.비고||''):'',
   };
 }
 
@@ -515,26 +504,18 @@ function buildMI(batch, products){
   const prod = (products||[]).find(p=>p.id===batch.productId) || {};
   const M = miModel(batch, prod);
   const esc = t => String(t??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
-  const kv = rows => `<table>${rows.map(r=>`<tr>${r.map((c,i)=>i%2===0?`<td class="h" style="width:16%">${esc(c)}</td>`:`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+  const kv = rows => `<table>${rows.map(r=>`<tr>${r.map((c,i)=>i%2===0?`<td class="h" style="width:14%">${esc(c)}</td>`:`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
   const grid = (head, rows, c) => `<table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((x,i)=>`<td${(c||[]).includes(i)?' class="c"':''}>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  const chk = rows => `<table>${rows.map(r=>`<tr>${r.map(x=>`<td class="c" style="width:4%">☐</td><td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`;
   const sec = t => `<div class="sec">▶ ${t}</div>`;
   const note = t => `<p class="note" style="margin-top:-6px">${esc(t)}</p>`;
-
-  return hd('제조지시서 · 제조기록서','시제품·본생산 공통 · '+(batch.제품명||''), M.docNo, M.rev, batch.date||'') + `
-  <table><tr><td class="h" style="width:16%">구분</td><td>${M.kindLine}</td><td class="h" style="width:16%">제법</td><td>${M.methodLine}</td></tr></table>
-  ${sec('1. 배치 정보')}${kv(M.info)}${note(M.infoNote)}
-  ${sec('2. 원료명·분량·시험번호·실사용량')}
-  ${grid(M.recipeHead, M.recipe.concat([['합 계','','',M.recipeTotal,'100','','','']]), [0,3,4,6,7])}
-  ${kv(M.summary)}${M.allergy?note('※ 향료 유래 알레르기 유발성분: '+M.allergy):''}${note(M.recipeNote)}
-  ${sec('3. 사용 설비')}${grid(['설비명','관리번호 / 점검 상태'], M.equip)}${note(M.equipNote)}
-  ${sec('4. 작업 전 점검')}${chk(M.checks)}
-  ${sec('5. 공정 기록')}${grid(M.stepHead, M.steps, [0,5])}${note(M.stepNote)}
-  ${sec('6. 결과 · 수율')}${kv(M.result)}<table style="margin-top:-12px"><tr><td class="h" style="width:16%">불량 유형</td><td>${M.defectLine}</td></tr></table>
-  ${sec('7. 이상 · 공정 이탈 기록')}<table><tr><td class="h" style="width:16%">이상 여부</td><td>${M.faultLine}</td></tr></table>${grid(M.faultHead, M.faults)}
-  ${sec('8. 시제품 평가 (시제품만)')}${grid(M.trialHead, M.trial)}${kv(M.judge)}
-  ${sec('9. 본생산 연계 (본생산만)')}${chk(M.links)}
-  ${sec('10. 서명')}<table><tr><td class="h" style="width:16%">작성자</td><td>(서명)    /    /</td><td class="h" style="width:16%">확인자</td><td>(서명)    /    /</td></tr></table>
+  return hd('제조지시서', M.sub, M.docNo, M.rev, batch.date||'').replace('■ 관리본 □ 비관리본', M.ctrl) + `
+  ${sec('승인')}${grid(['구 분','작성 / 승인','제정일자','개정번호'], M.approval, [0,1,2,3])}
+  ${sec('가. 기본 정보')}${kv(M.info)}
+  ${sec('마. 원료명·분량·실사용량')}${grid(M.recipeHead, M.recipe.concat([['합 계','','',M.recipeTotal,'100','','']]), [0,3,4,5,6])}${note(M.recipeNote)}
+  ${sec('바. 제조설비명')}<p style="margin-bottom:10px">${esc(M.equip)}</p>
+  ${sec('사. 공정별 작업내용')}${grid(M.stepHead, M.steps, [0,3,4])}
+  ${sec('아. 수율 및 연계 기록')}${grid(M.yieldHead, M.yieldRows, [1,2,3,4,5])}${note(M.yieldNote)}
+  ${sec('이상 발생 기록')}<table><tr><td class="h" style="width:14%">이상 여부</td><td>${M.fault} &nbsp;&nbsp; 작성자: ${esc(CO.owner)} (인) &nbsp; 확인자: ${esc(CO.owner)} (인)</td></tr><tr><td class="h">이상 내용 및 조치</td><td style="height:40px">${esc(M.faultText)}</td></tr></table>
   ` + ft();
 }
 
