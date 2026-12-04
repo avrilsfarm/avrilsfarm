@@ -479,7 +479,7 @@ function miModel(batch, prod){
       ['이론수량', theory?`${theory}개 (1kg당 9개 · 몰드 ${nM}개)`:`몰드당 9개 × ${nM}몰드 = ____개`, '제조지시자', CO.owner+' (인)'],
     ],
     nM,
-    recipeHead: ['No','원 료 명','INCI 명칭','1몰드(g)','비율(%)','1회 교반(g)','실사용량(g)','확인'],
+    recipeHead: ['No','원 료 명','INCI 명칭','1몰드(g)','비율(%)',`1회 교반(${input?((input>=1000?(Math.round(input/100)/10):(Math.round(input/10)/100))+'kg'):'__kg'}) g`,'실사용량(g)','확인'],
     recipe: recipe.length
       ? recipe.map((r,i)=>{ const q=Number(r.이론량); const ok=r.이론량!==''&&r.이론량!=null&&!isNaN(q);
           return [String(i+1), r.원료명||'', r.INCI||'', String(r.이론량??''), String(r.비율??''), ok?String(Math.round(q*nM*100)/100):'', r.실사용량!=null?String(r.실사용량):'', '□']; })
