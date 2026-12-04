@@ -1,4 +1,4 @@
-const CACHE_NAME = 'avrilfarm-v27';
+const CACHE_NAME = 'avrilfarm-v28';
 const ASSETS = [
   './',
   './index.html',

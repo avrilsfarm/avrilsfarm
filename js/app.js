@@ -1876,41 +1876,43 @@ async function createDocx(batch, prod, recipe) {
   const wr = (...cells) => `<w:tr>${cells.join('')}</w:tr>`;
   const wtbl = rows => `<w:tbl><w:tblPr><w:tblW w:w="9355" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="888888"/><w:left w:val="single" w:sz="4" w:color="888888"/><w:bottom w:val="single" w:sz="4" w:color="888888"/><w:right w:val="single" w:sz="4" w:color="888888"/><w:insideH w:val="single" w:sz="4" w:color="888888"/><w:insideV w:val="single" w:sz="4" w:color="888888"/></w:tblBorders><w:tblCellMar><w:top w:w="80" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr>${rows.join('')}</w:tbl>`;
 
-  // 제조지시서 표준양식 Rev01 (센트플레형)과 같은 구조 — miModel()은 pdf.js에 있음
+  // 제조지시서 표준양식 Rev01 (센트플레형)과 같은 모양 — miModel()은 pdf.js에 있음
   const M = miModel(batch, prod);
-  const W = 9355; // 본문 폭 (dxa)
-  const kvT = rows => wtbl(rows.map(r=>wr(...r.map((c,i)=>i%2===0?wc(c,{bold:true,header:true,w:1400}):wc(c,{w:Math.round(W/2-1400)}))))) ;
-  const gridT = (head, rows, ws, cs=[]) => wtbl([
-    wr(...head.map((h,i)=>wc(h,{bold:true,header:true,w:ws[i],center:true}))),
-    ...rows.map(r=>wr(...r.map((x,i)=>wc(x,{w:ws[i],center:cs.includes(i)}))))
-  ]);
-  const note = t => wp(t,{sz:7.5,color:'595959',spb:20,spa:40});
+  const W = 10886; // 본문 폭 (dxa, 여백 7mm)
+  const sh = '<w:shd w:val="clear" w:color="auto" w:fill="EEEEEE"/>';
+  const cell = (txt, o={}) => `<w:tc><w:tcPr><w:tcW w:w="${o.w||1000}" w:type="dxa"/>${o.rs?`<w:vMerge w:val="${o.rs}"/>`:''}${o.th?sh:''}<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr>${(o.th||o.center)?'<w:jc w:val="center"/>':''}<w:spacing w:before="0" w:after="0"/></w:pPr><w:r>${rpr({bold:o.th||o.bold,sz:o.sz||8})}<w:t xml:space="preserve">${esc(txt)}</w:t></w:r>${o.sub?`<w:r><w:br/></w:r><w:r>${rpr({bold:true,sz:11})}<w:t xml:space="preserve">${esc(o.sub)}</w:t></w:r>`:''}</w:p></w:tc>`;
+  const tbl = (rows, sz=4, color='777777', ws) => `<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(e=>`<w:${e} w:val="single" w:sz="${sz}" w:color="${color}"/>`).join('')}</w:tblBorders><w:tblCellMar><w:top w:w="15" w:type="dxa"/><w:left w:w="60" w:type="dxa"/><w:bottom w:w="15" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr>${ws?`<w:tblGrid>${ws.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`:''}${rows.map(r=>`<w:tr>${r}</w:tr>`).join('')}</w:tbl>`;
+  const pct = a => { const t=a.reduce((x,y)=>x+y,0); return a.map(x=>Math.round(W*x/t)); };
+  const gridT = (head, rows, wr, cs=[]) => { const ws=pct(wr); return tbl([head.map((h,i)=>cell(h,{th:true,w:ws[i]})).join(''), ...rows.map(r=>r.map((x,i)=>cell(x,{w:ws[i],center:cs.includes(i)})).join(''))], 4, '777777', ws); };
+  const kvT = rows => { const ws=pct([14,36,14,36]); return tbl(rows.map(r=>r.map((c,i)=>cell(c,{th:i%2===0,w:ws[i]})).join('')), 4, '777777', ws); };
+  const sec = t => `<w:p><w:pPr><w:spacing w:before="80" w:after="20"/></w:pPr><w:r>${rpr({bold:true,sz:8.5})}<w:t xml:space="preserve">▶ ${esc(t)}</w:t></w:r></w:p>`;
+  const note = t => wp(t,{sz:7.5,color:'333333',spb:20,spa:20});
+  const hw = pct([62,38]);
+  const head = tbl([
+    cell(`${CO.name}  제조지시서`,{w:hw[0],sz:15,bold:true,center:true,rs:'restart',sub:M.sub})+cell(`문서번호: ${M.docNo}`,{w:hw[1]}),
+    cell('',{w:hw[0],rs:'continue'})+cell(`제정일자: ${batch.date||'____-__-__'}`,{w:hw[1]}),
+    cell('',{w:hw[0],rs:'continue'})+cell(`개정번호: ${M.rev}`,{w:hw[1]}),
+    cell('',{w:hw[0],rs:'continue'})+cell(M.ctrl,{w:hw[1]}),
+  ], 12, '333333', hw);
 
   const body = [
-    wp(CO.name+'  제조지시서', {bold:true, sz:14, spb:0, spa:20}),
-    wp(M.sub, {sz:10, spa:80}),
-    wtbl([
-      wr(wc('문서번호',{bold:true,header:true,w:1400}),wc(M.docNo,{w:3278}),wc('개정번호',{bold:true,header:true,w:1400}),wc(M.rev,{w:3277})),
-      wr(wc('제정일자',{bold:true,header:true,w:1400}),wc(batch.date||'',{w:3278}),wc('관리구분',{bold:true,header:true,w:1400}),wc(M.ctrl,{w:3277})),
-    ]),
-    wsec('승인'), gridT(['구 분','작성 / 승인','제정일자','개정번호'], M.approval, [3000,2355,2000,2000], [0,1,2,3]),
-    wsec('가. 기본 정보'), kvT(M.info),
-    wsec('마. 원료명·분량·실사용량'),
-    gridT(M.recipeHead, M.recipe.concat([['합 계','','',M.recipeTotal,'100','','']]), [450,2300,2500,1100,900,1405,700], [0,3,4,5,6]),
+    head,
+    sec('승인'), gridT(['구 분','작성 / 승인','제정일자','개정번호'], M.approval, [30,25,22,23], [0,1,2,3]),
+    sec('가. 기본 정보'), kvT(M.info),
+    sec('마. 원료명·분량·실사용량'),
+    gridT(M.recipeHead, M.recipe.concat([['합 계','','',M.recipeTotal,'100','','']]), [5,24,30,11,9,13,6], [0,3,4,5,6]),
     note(M.recipeNote),
-    wsec('바. 제조설비명'), wp(M.equip,{sz:8.5}),
-    wsec('사. 공정별 작업내용'), gridT(M.stepHead, M.steps, [600,1300,4555,2200,700], [0,3,4]),
-    wsec('아. 수율 및 연계 기록'), gridT(M.yieldHead, M.yieldRows, [1700,1300,1400,1400,2055,1500], [1,2,3,4,5]), note(M.yieldNote),
-    wsec('이상 발생 기록'),
-    wtbl([
-      wr(wc('이상 여부',{bold:true,header:true,w:1400}),wc(`${M.fault}    작성자: ${CO.owner} (인)   확인자: ${CO.owner} (인)`,{w:7955})),
-      wr(wc('이상 내용 및 조치',{bold:true,header:true,w:1400}),wc(M.faultText||' ',{w:7955})),
-    ]),
-    wp(''),
-    wp(`${CO.name} · ${CO.addr} · TEL ${CO.tel} · 화장품제조업 등록번호 ${CO.mfg} · 책임판매업 등록번호 ${CO.sale}`, {sz:7}),
+    sec('바. 제조설비명'), wp(M.equip,{sz:8,spb:0,spa:20}),
+    sec('사. 공정별 작업내용'), gridT(M.stepHead, M.steps, [6,12,52,22,6], [0,3,4]),
+    sec('아. 수율 및 연계 기록'), gridT(M.yieldHead, M.yieldRows, [17,13,14,14,22,15], [1,2,3,4,5]), note(M.yieldNote),
+    sec('이상 발생 기록'),
+    (()=>{const ws=pct([14,86]); return tbl([
+      cell('이상 여부',{th:true,w:ws[0]})+cell(`${M.fault}    작성자: ${CO.owner} (인)   확인자: ${CO.owner} (인)`,{w:ws[1]}),
+      cell('이상 내용 및 조치',{th:true,w:ws[0]})+cell(M.faultText||' ',{w:ws[1]}),
+    ], 4, '777777', ws);})(),
   ].filter(Boolean).join('\n');
 
-  const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="850" w:bottom="850" w:left="850" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="397" w:right="397" w:bottom="397" w:left="397" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
 
   const settingsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:defaultTabStop w:val="720"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>';
   const stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Malgun Gothic" w:hAnsi="Malgun Gothic" w:eastAsia="Malgun Gothic"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>';

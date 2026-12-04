@@ -504,19 +504,33 @@ function buildMI(batch, products){
   const prod = (products||[]).find(p=>p.id===batch.productId) || {};
   const M = miModel(batch, prod);
   const esc = t => String(t??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
-  const kv = rows => `<table>${rows.map(r=>`<tr>${r.map((c,i)=>i%2===0?`<td class="h" style="width:14%">${esc(c)}</td>`:`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
-  const grid = (head, rows, c) => `<table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((x,i)=>`<td${(c||[]).includes(i)?' class="c"':''}>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  const sec = t => `<div class="sec">▶ ${t}</div>`;
-  const note = t => `<p class="note" style="margin-top:-6px">${esc(t)}</p>`;
-  return hd('제조지시서', M.sub, M.docNo, M.rev, batch.date||'').replace('■ 관리본 □ 비관리본', M.ctrl) + `
+  const kv = rows => `<table>${rows.map(r=>`<tr>${r.map((c,i)=>i%2===0?`<th style="width:14%">${esc(c)}</th>`:`<td style="width:36%">${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+  const grid = (head, rows, c) => `<table><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((x,i)=>`<td${(c||[]).includes(i)?' class="c"':''}>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`;
+  const sec = t => `<div class="s">▶ ${t}</div>`;
+  const note = t => `<div class="note">${esc(t)}</div>`;
+  // 센트플레 지시서와 같은 모양 (회색 표·굵은 머리표·▶ 제목)
+  const css = `<style>
+  .sfmi{width:210mm;padding:7mm;margin:0 auto;font-family:"Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-size:8.1pt;line-height:1.18;color:#111}
+  .sfmi table{border-collapse:collapse;width:100%;margin:0;font-size:8.1pt}
+  .sfmi td,.sfmi th{border:1px solid #777;padding:1.5px 4px;vertical-align:middle}
+  .sfmi th{background:#eee;font-weight:600;text-align:center}
+  .sfmi .h td{border:1.5px solid #333}.sfmi .t{font-size:15pt;font-weight:700;text-align:center}
+  .sfmi .s{font-weight:700;margin:3px 0 1px;border:none;padding:0;font-size:8.1pt}
+  .sfmi .c{text-align:center}.sfmi .note{font-size:8pt;color:#333;margin:1px 0}
+  @media print{.sfmi{padding:7mm}@page{size:A4;margin:0}}
+  </style>`;
+  const total = M.recipe.concat([['합 계','','',M.recipeTotal,'100','','']]);
+  return css + `<div class="sfmi">
+  <table class="h"><tr><td rowspan="4" class="t" style="width:62%">${esc(CO.name)} &nbsp;제조지시서<br><span style="font-size:11pt">${esc(M.sub)}</span></td><td>문서번호: ${esc(M.docNo)}</td></tr>
+  <tr><td>제정일자: ${esc(batch.date||'____-__-__')}</td></tr><tr><td>개정번호: ${esc(M.rev)}</td></tr><tr><td>${esc(M.ctrl)}</td></tr></table>
   ${sec('승인')}${grid(['구 분','작성 / 승인','제정일자','개정번호'], M.approval, [0,1,2,3])}
   ${sec('가. 기본 정보')}${kv(M.info)}
-  ${sec('마. 원료명·분량·실사용량')}${grid(M.recipeHead, M.recipe.concat([['합 계','','',M.recipeTotal,'100','','']]), [0,3,4,5,6])}${note(M.recipeNote)}
-  ${sec('바. 제조설비명')}<p style="margin-bottom:10px">${esc(M.equip)}</p>
+  ${sec('마. 원료명·분량·실사용량')}${grid(M.recipeHead, total, [0,3,4,5,6])}${note(M.recipeNote)}
+  ${sec('바. 제조설비명')}<div>${esc(M.equip)}</div>
   ${sec('사. 공정별 작업내용')}${grid(M.stepHead, M.steps, [0,3,4])}
   ${sec('아. 수율 및 연계 기록')}${grid(M.yieldHead, M.yieldRows, [1,2,3,4,5])}${note(M.yieldNote)}
-  ${sec('이상 발생 기록')}<table><tr><td class="h" style="width:14%">이상 여부</td><td>${M.fault} &nbsp;&nbsp; 작성자: ${esc(CO.owner)} (인) &nbsp; 확인자: ${esc(CO.owner)} (인)</td></tr><tr><td class="h">이상 내용 및 조치</td><td style="height:40px">${esc(M.faultText)}</td></tr></table>
-  ` + ft();
+  ${sec('이상 발생 기록')}<table><tr><th style="width:14%">이상 여부</th><td>${M.fault} &nbsp;&nbsp; 작성자: ${esc(CO.owner)} (인) &nbsp; 확인자: ${esc(CO.owner)} (인)</td></tr><tr><th>이상 내용 및 조치</th><td style="height:30px">${esc(M.faultText)}</td></tr></table>
+  </div>`;
 }
 
 /* ─────────────────────────────────────
