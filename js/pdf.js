@@ -434,6 +434,7 @@ function buildQCM(batches, products){
 function miModel(batch, prod){
   batch = batch||{}; prod = prod||{};
   const recipe = prod.레시피?.length ? prod.레시피 : (batch.레시피||[]);
+  const nM = Number(batch.몰드수||prod.몰드수||1) || 1; // 1회 교반 = 몰드 nM개
   const mfgNo = batch.제조번호||'';
   const isTrial = /^APB-T/i.test(mfgNo) || batch.구분==='시제품';
   const isMain = !!mfgNo && !isTrial;
@@ -474,23 +475,33 @@ function miModel(batch, prod){
     info: [
       ['제 품 명', batch.제품명||prod.제품명||'', '제조번호', mfgNo||(isTrial?'시제품 — 채번 안 함':'')],
       ['바코드 번호', prod.바코드||batch.바코드||'미부여', '제조연월일', batch.date||'____ . ____ . ____'],
-      ['제조단위', input?`${input.toLocaleString()}g`:'          g (오일    g · W:L    · SF    %)', '사용기한', prod.유통기한||'제조일로부터 2년'],
-      ['이론수량', theory?`${theory}개 (1kg당 9개)`:'      개 (1kg당 9개)', '제조지시자', CO.owner+' (인)'],
+      ['제조단위', input?`1몰드 ${(Math.round(input/nM*100)/100).toLocaleString()}g · 1회 교반 = 몰드 ${nM}개(${input.toLocaleString()}g)`:`1몰드 ____g · 1회 교반 = 몰드 ${nM}개(____g)`, '사용기한', prod.유통기한||'제조일로부터 2년'],
+      ['이론수량', theory?`${theory}개 (1kg당 9개 · 몰드 ${nM}개)`:`몰드당 9개 × ${nM}몰드 = ____개`, '제조지시자', CO.owner+' (인)'],
     ],
-    recipeHead: ['No','원 료 명','INCI 명칭','이론량(g)','비율(%)','실사용량(g)','확인'],
+    nM,
+    recipeHead: ['No','원 료 명','INCI 명칭','1몰드(g)','비율(%)','1회 교반(g)','실사용량(g)','확인'],
     recipe: recipe.length
-      ? recipe.map((r,i)=>[String(i+1), r.원료명||'', r.INCI||'', String(r.이론량??''), String(r.비율??''), r.실사용량!=null?String(r.실사용량):'', '□'])
-      : Array.from({length:10},(_,i)=>[String(i+1),'','','','','','□']),
+      ? recipe.map((r,i)=>{ const q=Number(r.이론량); const ok=r.이론량!==''&&r.이론량!=null&&!isNaN(q);
+          return [String(i+1), r.원료명||'', r.INCI||'', String(r.이론량??''), String(r.비율??''), ok?String(Math.round(q*nM*100)/100):'', r.실사용량!=null?String(r.실사용량):'', '□']; })
+      : Array.from({length:10},(_,i)=>[String(i+1),'','','','','','','□']),
     recipeTotal: input?`${input.toLocaleString()}`:'',
+    recipeTotalMold: input?`${(Math.round(input/nM*100)/100).toLocaleString()}`:'',
     recipeNote: '※ 원료명은 원료목록보고 등록명 · 색소는 분산액 무게 (색소분산농도기준) · 분산유는 원료표 미반영'+((prod.알레르기||batch.알레르기)?' · 알레르기 유발성분: '+(prod.알레르기||batch.알레르기):''),
     equip: isMP ? '전자저울(0.01g) | 베이스 용해기 | 실리콘 몰드 | 스테인리스 용기 | 온도계 | 보호구'
                 : '전자저울(0.01g) | 스틱블렌더 | 실리콘 몰드 | 스테인리스 용기 | 온도계 | 보온기 | 커터 | 내화학성 장갑·고글·마스크',
     stepHead: ['단계','공정명','작업 내용','관리기준','확인'],
     steps: (steps.length ? steps : (isMP?defMP:defCP)).map(s=>[s[0],s[1],s[2],s[3],'□']),
-    yieldHead: ['항목','투입량','이론 생산량','긁은 잔량','실제 생산량','수율'],
+    yieldHead: ['회차','1회','2회','3회','4회','합계'],
     yieldRows: [
-      ['칭량 (제조)', input?`${input.toLocaleString()}g`:'____g', theory?`${theory}ea`:'____ea', '____g', batch.실제수량?`${batch.실제수량}ea`:'____ea (검체 1ea)', yieldPct!==''?`${yieldPct}%`:'____%'],
-      ['커팅 (개당 중량)', '—', '', '', '____ ~ ____g', '□ 적합 □ 부적합'],
+      ['제조번호', mfgNo, '', '', '', '—'],
+      ['제조일자', batch.date||'____. __ . __', '____. __ . __', '____. __ . __', '____. __ . __', '—'],
+      ['색소 실투입', '', '', '', '', '—'],
+      ['실내 온·습도 / 교반℃', '℃ · % / ℃', '℃ · % / ℃', '℃ · % / ℃', '℃ · % / ℃', '—'],
+      ['교반량(g)', input?`${input.toLocaleString()}`:'', '', '', '', ''],
+      ['긁은 잔량(g)', '', '', '', '', ''],
+      ['생산수량(ea)', batch.실제수량?String(batch.실제수량):'', '', '', '', theory?`이론 ${theory}`:''],
+      ['평균 중량(g)', '', '', '', '', ''],
+      ['수율(%)', yieldPct!==''?String(yieldPct):'', '', '', '', ''],
     ],
     yieldNote: isTrial
       ? '※ 수율 = 실제 완성량 ÷ 투입량 × 100 · 긁은 액·용기 잔량은 정품 몰드 투입 금지 · 시제품 평가(외관·향·경도·거품·pH)는 이상 발생 기록란에 함께 기록'
@@ -519,16 +530,16 @@ function buildMI(batch, products){
   .sfmi .c{text-align:center}.sfmi .note{font-size:8pt;color:#333;margin:1px 0}
   @media print{.sfmi{padding:7mm}@page{size:A4;margin:0}}
   </style>`;
-  const total = M.recipe.concat([['합 계','','',M.recipeTotal,'100','','']]);
+  const total = M.recipe.concat([['합 계','','',M.recipeTotalMold,'100',M.recipeTotal,'','']]);
   return css + `<div class="sfmi">
   <table class="h"><tr><td rowspan="4" class="t" style="width:62%">${esc(CO.name)} &nbsp;제조지시서<br><span style="font-size:11pt">${esc(M.sub)}</span></td><td>문서번호: ${esc(M.docNo)}</td></tr>
   <tr><td>제정일자: ${esc(batch.date||'____-__-__')}</td></tr><tr><td>개정번호: ${esc(M.rev)}</td></tr><tr><td>${esc(M.ctrl)}</td></tr></table>
   ${sec('승인')}${grid(['구 분','작성 / 승인','제정일자','개정번호'], M.approval, [0,1,2,3])}
   ${sec('가. 기본 정보')}${kv(M.info)}
-  ${sec('마. 원료명·분량·실사용량')}${grid(M.recipeHead, total, [0,3,4,5,6])}${note(M.recipeNote)}
+  ${sec(`마. 원료명·분량·실사용량 (1회 교반 = 몰드 ${M.nM}개)`)}${grid(M.recipeHead, total, [0,3,4,5,6,7])}${note(M.recipeNote)}
   ${sec('바. 제조설비명')}<div>${esc(M.equip)}</div>
-  ${sec('사. 공정별 작업내용')}${grid(M.stepHead, M.steps, [0,3,4])}
-  ${sec('아. 수율 및 연계 기록')}${grid(M.yieldHead, M.yieldRows, [1,2,3,4,5])}${note(M.yieldNote)}
+  ${sec('사. 공정별 작업내용 (1회 교반 기준)')}${grid(M.stepHead, M.steps, [0,3,4])}
+  ${sec('아. 회차별 기록')}${grid(M.yieldHead, M.yieldRows, [1,2,3,4,5])}${note(M.yieldNote)}
   ${sec('이상 발생 기록')}<table><tr><th style="width:14%">이상 여부</th><td>${M.fault} &nbsp;&nbsp; 작성자: ${esc(CO.owner)} (인) &nbsp; 확인자: ${esc(CO.owner)} (인)</td></tr><tr><th>이상 내용 및 조치</th><td style="height:30px">${esc(M.faultText)}</td></tr></table>
   </div>`;
 }
